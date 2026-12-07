@@ -1,0 +1,98 @@
+name: Feature Request
+description: Propose a new feature, shared utility, or enhancement for awgment-commons
+title: "[Feature]: "
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for proposing an improvement to **awgment-commons**!
+        Please search existing issues and review `README.md` before submitting so we can avoid duplicates and preserve backward compatibility across downstream Awgment services.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Component / Domain Area
+      description: Select the primary area of awgment-commons this feature affects.
+      options:
+        - Security & JWT / Multi-Tenancy Filters
+        - Shared DTOs & Exception Handling
+        - HTTP / Feign / Rest Clients & Utilities
+        - Spring Boot / Java 21 Compatibility Bridge
+        - Build / Publishing / CI & Docs
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: user-story
+    attributes:
+      label: User Story / Use Case
+      description: Describe which consuming service or developer needs this capability, what problem it solves, and the desired outcome.
+      placeholder: |
+        As a <role, e.g., Awgment service maintainer / library consumer / platform engineer>,
+        I want <capability>,
+        so that <shared utility, security, or compatibility outcome>.
+
+        Current limitation or context:
+        ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposed-solution
+    attributes:
+      label: Proposed Solution
+      description: Outline the expected public API, class/package design (`com.techsophy.tsf.commons.*`), and any Spring Boot / Java compatibility or dependency changes.
+      placeholder: |
+        - Package / Class / Interface(s):
+        - Public method signatures, DTOs, or exceptions:
+        - Spring Boot / Java version & transitive dependency impact:
+        - Key behavior, thread-safety & validation rules:
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Acceptance Criteria
+      description: List verifiable conditions required for this feature to be considered done (happy path, edge cases, backward compatibility, JaCoCo coverage).
+      placeholder: |
+        - [ ] Happy path behavior works as specified across consuming services
+        - [ ] Security, tenant-context isolation, and input validation invariants enforced
+        - [ ] Edge cases (null/blank inputs, malformed tokens/filters, error paths) handled cleanly
+        - [ ] Unit and integration tests pass with >= 85% JaCoCo coverage and Javadoc/README updated
+    validations:
+      required: true
+
+  - type: textarea
+    id: security-impact
+    attributes:
+      label: Security, Multi-Tenancy & Compatibility Impact
+      description: Optional. Note any JWT/OAuth2 claim handling, tenant isolation boundaries, PII handling, or breaking binary/source API changes.
+      placeholder: |
+        - Security / JWT / ACL / tenant-context considerations:
+        - Backward compatibility / SemVer / migration notes for downstream services:
+    validations:
+      required: false
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Optional. Describe any workarounds, service-local implementations, or alternative designs you considered.
+      placeholder: |
+        Describe alternative approaches and why adding this to awgment-commons is preferred.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: submission-checklist
+    attributes:
+      label: Pre-Submission Checklist
+      description: Confirm the following before submitting.
+      options:
+        - label: I have searched existing issues and `README.md` to confirm this is not a duplicate.
+          required: true
+        - label: I have removed any secrets, tokens, internal URLs, or real PII/PHI from this issue.
+          required: true
