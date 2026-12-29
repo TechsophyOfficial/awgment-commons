@@ -1,5 +1,6 @@
 package com.techsophy.tsf.commons.acl;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -7,18 +8,17 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @ExtendWith({MockitoExtension.class})
@@ -29,6 +29,20 @@ class ACLEvaluatorTest
     private final String gatewayURL="http://localhost:8080";
     private final String aclId="101";
     private final String token="testToken";
+
+    @AfterEach
+    void clearIdentity()
+    {
+        SecurityContextHolder.clearContext();
+    }
+
+    private static void authenticate()
+    {
+        Jwt jwt=Jwt.withTokenValue("test-token").header("alg","none").claim("sub","subject").build();
+        var context=SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(new JwtAuthenticationToken(jwt,List.of()));
+        SecurityContextHolder.setContext(context);
+    }
 
     @Test
     void getRead_ReturnsExpectedACLDecisionTest()
@@ -73,13 +87,7 @@ class ACLEvaluatorTest
         responseBaseModel.setMessage("acl validate is returned");
         when(responseSpec.bodyToMono((ParameterizedTypeReference<Object>) any())).thenReturn(Mono.just(responseBaseModel));
         ReflectionTestUtils.setField(aclEvaluator,"webClient",webClient);
-        Jwt mockJwt= mock(Jwt.class);
-        Mockito.when(mockJwt.getTokenValue()).thenReturn("test-token");
-        Authentication mockAuthentication= mock(Authentication.class);
-        Mockito.when(mockAuthentication.getPrincipal()).thenReturn(mockJwt);
-        SecurityContext mockSecurityContext= mock(SecurityContext.class);
-        Mockito.when(mockSecurityContext.getAuthentication()).thenReturn(mockAuthentication);
-        SecurityContextHolder.setContext(mockSecurityContext);
+        authenticate();
         Assertions.assertEquals(ACLConstants.getALLOW(),aclEvaluator.getRead(aclId,context).getDecision());
     }
 
@@ -126,13 +134,7 @@ class ACLEvaluatorTest
         responseBaseModel.setMessage("acl validate is returned");
         when(responseSpec.bodyToMono((ParameterizedTypeReference<Object>) any())).thenReturn(Mono.just(responseBaseModel));
         ReflectionTestUtils.setField(aclEvaluator,"webClient",webClient);
-        Jwt mockJwt= mock(Jwt.class);
-        Mockito.when(mockJwt.getTokenValue()).thenReturn("test-token");
-        Authentication mockAuthentication= mock(Authentication.class);
-        Mockito.when(mockAuthentication.getPrincipal()).thenReturn(mockJwt);
-        SecurityContext mockSecurityContext= mock(SecurityContext.class);
-        Mockito.when(mockSecurityContext.getAuthentication()).thenReturn(mockAuthentication);
-        SecurityContextHolder.setContext(mockSecurityContext);
+        authenticate();
         Assertions.assertEquals(ACLConstants.getDENY(),aclEvaluator.getUpdate(aclId, context).getDecision());
     }
 
@@ -179,13 +181,7 @@ class ACLEvaluatorTest
         responseBaseModel.setMessage("acl validate is returned");
         when(responseSpec.bodyToMono((ParameterizedTypeReference<Object>) any())).thenReturn(Mono.just(responseBaseModel));
         ReflectionTestUtils.setField(aclEvaluator,"webClient",webClient);
-        Jwt mockJwt= mock(Jwt.class);
-        Mockito.when(mockJwt.getTokenValue()).thenReturn("test-token");
-        Authentication mockAuthentication= mock(Authentication.class);
-        Mockito.when(mockAuthentication.getPrincipal()).thenReturn(mockJwt);
-        SecurityContext mockSecurityContext= mock(SecurityContext.class);
-        Mockito.when(mockSecurityContext.getAuthentication()).thenReturn(mockAuthentication);
-        SecurityContextHolder.setContext(mockSecurityContext);
+        authenticate();
         Assertions.assertEquals(ACLConstants.getALLOW(),aclEvaluator.getDelete(aclId, context).getDecision());
     }
 }

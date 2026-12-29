@@ -62,7 +62,6 @@ class UserDetailsTest {
 
     @AfterEach
     void clearIdentity() {
-        userDetails.unload();
         SecurityContextHolder.clearContext();
     }
 
@@ -95,7 +94,8 @@ class UserDetailsTest {
         assertThat(userDetails.getToken()).isEmpty();
         assertThat(userDetails.getIssuer()).isEmpty();
         assertThat(userDetails.getUserId()).isEmpty();
-        assertThatThrownBy(userDetails::getTokenUsername).isInstanceOf(SecurityException.class);
+        assertThat(userDetails.getTokenUsername()).isEmpty();
+        assertThatThrownBy(userDetails::getUserDetails).isInstanceOf(SecurityException.class);
     }
 
     @Test
@@ -112,22 +112,17 @@ class UserDetailsTest {
         authenticate(jwt(Map.of("userId", "101")));
 
         assertThat(userDetails.getUserId()).contains("101");
+    }
+
+    @Test
+    void userIdNeverCarriesOverToTheNextRequestOnTheSameThread() {
+        authenticate(jwt(Map.of("userId", "101")));
         assertThat(userDetails.getUserId()).contains("101");
-    }
 
-    @Test
-    void looksUpUserIdWhenClaimIsAbsent() {
-        stubFor(get(LOGGED_IN_PATH).willReturn(okJson(LOGGED_IN_BODY)));
-        authenticate(jwt(Map.of("sub", "subject")));
-
+        authenticate(jwt(Map.of("userId", "202")));
         assertThat(userDetails.getUserId()).contains("202");
-    }
 
-    @Test
-    void userIdIsEmptyWhenLookupFails() {
-        stubFor(get(LOGGED_IN_PATH).willReturn(aResponse().withStatus(500)));
         authenticate(jwt(Map.of("sub", "subject")));
-
         assertThat(userDetails.getUserId()).isEmpty();
     }
 
