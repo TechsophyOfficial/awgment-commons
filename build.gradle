@@ -1,183 +1,160 @@
 plugins {
-	id 'java'
-	id 'org.springframework.boot' version '2.6.7'
-	id 'io.spring.dependency-management' version '1.0.9.RELEASE'
-	id 'jacoco'
-	id 'signing'
-	id 'maven-publish'
-	id('io.github.gradle-nexus.publish-plugin') version '1.1.0'
+    id 'java-library'
+    id 'io.spring.dependency-management' version '1.1.6'
+    id 'jacoco'
+    id 'maven-publish'
+    id 'signing'
 }
 
 group = 'com.techsophy'
-version = System.getenv('ORG_GRADLE_PROJECT_LIBRARY_VERSION')
+// Release builds pass -PLIBRARY_VERSION=<x.y.z> (or ORG_GRADLE_PROJECT_LIBRARY_VERSION); local builds
+// default to a SNAPSHOT.
+version = findProperty('LIBRARY_VERSION') ?: '2.0.0-SNAPSHOT'
 description = 'awgment-commons'
+
 repositories {
-	mavenLocal()
-	mavenCentral()
+    mavenCentral()
 }
-compileJava {
-	sourceCompatibility = 11
-	targetCompatibility = 11
-}
+
 java {
-	withJavadocJar()
-	withSourcesJar()
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+    withJavadocJar()
+    withSourcesJar()
 }
-configurations {
-	compileOnly {
-		extendsFrom annotationProcessor
-	}
+
+dependencyManagement {
+    imports {
+        mavenBom 'org.springframework.boot:spring-boot-dependencies:3.3.5'
+    }
 }
 
 dependencies {
-	implementation 'org.springframework.boot:spring-boot-starter-webflux'
-	implementation 'org.springframework.boot:spring-boot-starter-security:2.6.6'
-	implementation 'org.springframework.security:spring-security-oauth2-resource-server:5.6.2'
-	implementation 'org.springframework.security:spring-security-oauth2-jose:5.6.2'
-	compileOnly 'org.projectlombok:lombok'
-	developmentOnly 'org.springframework.boot:spring-boot-devtools'
-	annotationProcessor 'org.projectlombok:lombok'
-	testImplementation 'org.springframework.boot:spring-boot-starter-test'
-	implementation 'org.apache.commons:commons-lang3:3.12.0'
-	testImplementation group: 'org.mockito', name: 'mockito-inline', version: '2.7.21'
-	testImplementation group: 'com.github.tomakehurst', name: 'wiremock-jre8', version: '2.27.2'
+    api 'org.springframework:spring-web'
+    api 'org.springframework.security:spring-security-oauth2-resource-server'
+    api 'org.springframework.security:spring-security-oauth2-jose'
+    api 'com.fasterxml.jackson.core:jackson-databind'
+    // Still needed by the legacy WebClient-based clients; removed together with them.
+    implementation 'org.springframework.boot:spring-boot-starter-webflux'
+
+    // Provided by the consuming servlet application.
+    compileOnly 'jakarta.servlet:jakarta.servlet-api'
+
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'jakarta.servlet:jakarta.servlet-api'
+    testImplementation 'org.wiremock:wiremock-standalone:3.9.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+    options.compilerArgs.addAll(['-parameters', '-Xlint:deprecation'])
+}
+
+javadoc {
+    options.encoding = 'UTF-8'
+    options.addBooleanOption('html5', true)
+}
+
+test {
+    useJUnitPlatform()
+    finalizedBy jacocoTestReport
+}
+
+jacocoTestReport {
+    reports {
+        xml.required = true
+        html.required = true
+    }
+}
+
+jacocoTestCoverageVerification {
+    violationRules {
+        rule {
+            limit {
+                counter = 'INSTRUCTION'
+                value = 'COVEREDRATIO'
+                minimum = 0.90
+            }
+            limit {
+                counter = 'BRANCH'
+                value = 'COVEREDRATIO'
+                minimum = 0.85
+            }
+        }
+    }
+}
+
+check.dependsOn jacocoTestCoverageVerification
+
 publishing {
-	publications {
-		maven(MavenPublication) {
-			from(components.java)
-			versionMapping {
-				usage('java-api') {
-					fromResolutionOf('runtimeClasspath')
-				}
-				usage('java-runtime') {
-					fromResolutionResult()
-				}
-			}
+    publications {
+        maven(MavenPublication) {
+            from components.java
+            // Publish the resolved versions, so consumers do not need the Spring Boot BOM to read the POM.
+            versionMapping {
+                usage('java-api') {
+                    fromResolutionOf('runtimeClasspath')
+                }
+                usage('java-runtime') {
+                    fromResolutionResult()
+                }
+            }
 
-			pom {
-				name = 'awgment-commons'
-				description = 'awgment-commons is an open-source Java library which has common utilities used across awgment services'
-				url = 'https://github.com/TechsophyOfficial/awgment-commons'
-				inceptionYear = '2023'
+            pom {
+                name = 'awgment-commons'
+                description = 'awgment-commons is an open-source Java library which has common utilities used across awgment services'
+                url = 'https://github.com/TechsophyOfficial/awgment-commons'
+                inceptionYear = '2023'
 
-				licenses {
-					license {
-						name = 'The Apache License, Version 2.0'
-						url = 'http://www.apache.org/licenses/LICENSE-2.0.txt'
-					}
-				}
+                licenses {
+                    license {
+                        name = 'The Apache License, Version 2.0'
+                        url = 'https://www.apache.org/licenses/LICENSE-2.0.txt'
+                    }
+                }
 
-				developers {
-					developer {
-						id = 'techsophyofficial'
-						name = 'Awgment owners'
-						email = 'awgment@techsophy.com'
-					}
+                developers {
+                    developer {
+                        id = 'techsophyofficial'
+                        name = 'Awgment owners'
+                        email = 'awgment@techsophy.com'
+                    }
+                }
 
-					scm {
-						connection = 'scm:git:git://github.com/TechsophyOfficial/awgment-commons.git'
-						developerConnection = 'scm:git:ssh://github.com/TechsophyOfficial/awgment-commons.git'
-						url = 'https://github.com/TechsophyOfficial/awgment-commons'
-					}
-				}
-			}
-		}
-	}
-
-}
-	repositories {
-		maven {
-			def releasesRepoUrl = 'https://s01.oss.sonatype.org/service/local/staging/deploy/maven2/'
-			def snapshotsRepoUrl = 'https://s01.oss.sonatype.org/content/repositories/snapshots/'
-			url = version.endsWith('SNAPSHOT') ? snapshotsRepoUrl : releasesRepoUrl
-			name = "OSSRH"
-			// url = "https://s01.oss.sonatype.org/content/repositories/"
-			credentials {
-				username = System.getenv('OSSRH_USERNAME')
-				password = System.getenv('OSSRH_PASSWORD')
-			}
-
-		}
-	}
-	nexusPublishing {
-        repositories {
-            sonatype {
-                //only for users registered in Sonatype after 24 Feb 2021
-                nexusUrl.set(uri("https://s01.oss.sonatype.org/service/local/"))
-                snapshotRepositoryUrl.set(uri("https://s01.oss.sonatype.org/content/repositories/snapshots/"))
-				username = System.getenv('OSSRH_USERNAME')
-				password = System.getenv('OSSRH_PASSWORD')
+                scm {
+                    connection = 'scm:git:git://github.com/TechsophyOfficial/awgment-commons.git'
+                    developerConnection = 'scm:git:ssh://github.com/TechsophyOfficial/awgment-commons.git'
+                    url = 'https://github.com/TechsophyOfficial/awgment-commons'
+                }
             }
         }
     }
 
+    repositories {
+        // Local staging directory; the release workflow zips it and uploads the bundle to the
+        // Maven Central Portal. No credentials are needed or stored in the build.
+        maven {
+            name = 'staging'
+            url = layout.buildDirectory.dir('central-staging')
+        }
+    }
+}
+
+// Signing keys come only from the environment / CI secrets (ORG_GRADLE_PROJECT_signingKey and
+// ORG_GRADLE_PROJECT_signingPassword). Without a key, signing is skipped, so local
+// `check` and `publishToMavenLocal` never need credentials.
+def signingKey = findProperty('signingKey')
+def signingPassword = findProperty('signingPassword')
 signing {
-	sign publishing.publications.maven
+    required = signingKey != null
+    if (signingKey != null) {
+        useInMemoryPgpKeys(signingKey, signingPassword)
+    }
+    sign publishing.publications.maven
 }
-javadoc {
-	if (JavaVersion.current().isJava9Compatible()) {
-		options.addBooleanOption('html5', true)
-	}
-}
-
-tasks.named('test') {
-	useJUnitPlatform()
-}
-
-tasks.withType(JavaCompile) {
-	options.encoding = 'UTF-8'
-}
-
-test {
-	finalizedBy jacocoTestReport
-	useJUnitPlatform()
-}
-jacocoTestReport {
-	dependsOn test
-	reports {
-		xml.enabled true
-		html.enabled true
-	}
-}
-
-jacocoTestCoverageVerification {
-	violationRules {
-		rule {
-			limit {
-				minimum = 0.85
-			}
-		}
-
-	}
-}
-check.dependsOn jacocoTestCoverageVerification
-
-//Integration test configuration
-sourceSets{
-	integrationTest {
-		java{
-			compileClasspath += main.output + test.output
-			runtimeClasspath += main.output + test.output
-			srcDir file('src/integrationTest/java')
-
-		}
-	}
-}
-
-configurations {
-	integrationTestImplementation.extendsFrom testImplementation
-	integrationTestRuntimeOnly.extendsFrom testRuntimeOnly
-}
-
-
-tasks.register('integrationTest', Test) {
-	description = 'Runs integration tests.'
-	group = 'verification'
-	useJUnitPlatform()
-	testClassesDirs = sourceSets.integrationTest.output.classesDirs
-	classpath = sourceSets.integrationTest.runtimeClasspath
-	shouldRunAfter test
-	outputs.upToDateWhen { false }
-}
-check.dependsOn compileIntegrationTestJava
