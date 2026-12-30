@@ -1,12 +1,12 @@
 package com.techsophy.tsf.commons.security;
 
+import com.techsophy.tsf.commons.internal.BaseUrls;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
 
-import java.net.URI;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -113,20 +113,7 @@ public class AwgmentJwtValidator implements OAuth2TokenValidator<Jwt> {
     }
 
     static String requireCleanPrefix(String prefix) {
-        String trimmed = prefix == null ? "" : prefix.replaceFirst("/+$", "");
-        URI uri;
-        try {
-            uri = URI.create(trimmed);
-        } catch (IllegalArgumentException ex) {
-            throw new IllegalArgumentException("expectedIssuerPrefix is not a valid URL", ex);
-        }
-        boolean http = "http".equals(uri.getScheme()) || "https".equals(uri.getScheme());
-        if (!http || uri.getHost() == null || uri.getUserInfo() != null
-                || uri.getQuery() != null || uri.getFragment() != null) {
-            throw new IllegalArgumentException(
-                    "expectedIssuerPrefix must be an http(s) URL without user info, query or fragment");
-        }
-        return trimmed;
+        return BaseUrls.require(prefix, "expectedIssuerPrefix");
     }
 
     private static OAuth2TokenValidatorResult failure(String description) {

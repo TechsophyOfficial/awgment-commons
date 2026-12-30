@@ -64,6 +64,16 @@ public class AwgmentTokenContext {
     }
 
     /**
+     * Returns the raw bearer token, or fails if there is none. Never log this value.
+     *
+     * @return the token value
+     * @throws SecurityException if the current request is not authenticated with a JWT
+     */
+    public String requireToken() {
+        return getToken().orElseThrow(() -> new SecurityException("The current request has no bearer token"));
+    }
+
+    /**
      * Returns the {@code iss} claim.
      *
      * @return the issuer
