@@ -50,8 +50,8 @@ jobs:
         run: |
           set -euo pipefail
           ./gradlew --no-daemon -q dependencies --configuration runtimeClasspath > deps.txt
-          if grep -qiE 'spring-boot-devtools' deps.txt; then
-            echo "::error::Development-only dependency found on the runtime classpath"
+          if grep -iE 'spring-boot-devtools|webflux|netty|reactor' deps.txt; then
+            echo "::error::Development-only or reactive dependency found on the runtime classpath"
             exit 1
           fi
           if unzip -l build/libs/awgment-commons-*-SNAPSHOT.jar | grep -q 'CommonsApplication'; then

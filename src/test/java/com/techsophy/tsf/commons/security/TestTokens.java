@@ -8,14 +8,14 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import java.util.List;
 import java.util.Map;
 
-final class TestTokens {
+public final class TestTokens {
 
-    static final String TOKEN_VALUE = "test-token";
+    public static final String TOKEN_VALUE = "test-token";
 
     private TestTokens() {
     }
 
-    static Jwt jwt(Map<String, Object> claims) {
+    public static Jwt jwt(Map<String, Object> claims) {
         return Jwt.withTokenValue(TOKEN_VALUE)
                 .header("alg", "none")
                 .claim("jti", "token-id")
@@ -23,11 +23,11 @@ final class TestTokens {
                 .build();
     }
 
-    static void authenticate(Map<String, Object> claims) {
+    public static void authenticate(Map<String, Object> claims) {
         authenticate(new JwtAuthenticationToken(jwt(claims), List.of()));
     }
 
-    static void authenticate(Authentication authentication) {
+    public static void authenticate(Authentication authentication) {
         var context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);
