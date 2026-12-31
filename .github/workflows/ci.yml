@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Repository hygiene (no secrets, no legacy publishing files)
         run: |
@@ -34,13 +34,24 @@ jobs:
             echo "::error::Legacy .circleci configuration must not be present"
             exit 1
           fi
+          # Only addresses at reserved example domains may appear in the code and the tests.
+          if grep -rnE '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+' src \
+              | grep -vE '@([a-z0-9-]+\.)*(example\.com|example)\b'; then
+            echo "::error::Real-looking email address found; use example.com"
+            exit 1
+          fi
+          if grep -rnE 'printStackTrace|System\.(out|err)|ThreadLocal' src/main; then
+            echo "::error::The library must not print or keep state per thread"
+            exit 1
+          fi
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
 
-      - uses: gradle/actions/setup-gradle@v4
+      # Not v6: its caching part is no longer open source and has its own terms of use.
+      - uses: gradle/actions/setup-gradle@v5
 
       # `check` runs the JUnit suites and enforces the JaCoCo gates (90% instruction / 85% branch).
       - name: Check, Javadoc and publish to Maven Local
@@ -58,10 +69,22 @@ jobs:
             echo "::error::The library must not ship an application main class"
             exit 1
           fi
+          python3 - ~/.m2/repository/com/techsophy/awgment-commons/*/awgment-commons-*.pom <<'POM'
+          import sys
+          import xml.etree.ElementTree as ET
+          ns = {"m": "http://maven.apache.org/POM/4.0.0"}
+          pom = ET.parse(sys.argv[1]).getroot()
+          for path in ("m:name", "m:url", "m:licenses/m:license", "m:developers/m:developer", "m:scm/m:url"):
+              if pom.find(path, ns) is None:
+                  sys.exit(f"::error::The POM lacks {path}, which Maven Central requires")
+          for dependency in pom.iterfind("m:dependencies/m:dependency", ns):
+              if dependency.find("m:version", ns) is None:
+                  sys.exit("::error::A dependency in the POM has no version")
+          POM
 
       - name: Upload test and coverage reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: reports
           path: |
