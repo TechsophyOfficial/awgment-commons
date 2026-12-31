@@ -61,12 +61,26 @@ tasks.withType(JavaCompile).configureEach {
 
 javadoc {
     options.encoding = 'UTF-8'
-    options.addBooleanOption('html5', true)
+    // Missing or broken documentation of the public API fails the build.
+    options.addBooleanOption('Xdoclint:all', true)
+    options.addBooleanOption('Werror', true)
 }
 
 test {
     useJUnitPlatform()
     finalizedBy jacocoTestReport
+
+    // Tests run in a new random order every time. To repeat an order, pass the printed seed: -PtestSeed=<seed>
+    doFirst {
+        def seed = project.findProperty('testSeed') ?: System.nanoTime()
+        logger.lifecycle("Test order seed: $seed")
+        systemProperty 'junit.jupiter.execution.order.random.seed', seed
+    }
+    afterSuite { suite, result ->
+        if (suite.parent == null && result.skippedTestCount > 0) {
+            throw new GradleException("$result.skippedTestCount tests were skipped; every test has to run")
+        }
+    }
 }
 
 jacocoTestReport {

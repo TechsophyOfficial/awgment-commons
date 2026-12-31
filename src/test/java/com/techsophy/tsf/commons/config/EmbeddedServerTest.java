@@ -1,13 +1,9 @@
 package com.techsophy.tsf.commons.config;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
-import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.JWSHeader;
-import com.nimbusds.jose.crypto.RSASSASigner;
-import com.nimbusds.jwt.JWTClaimsSet;
-import com.nimbusds.jwt.SignedJWT;
 import com.techsophy.tsf.commons.acl.AclEvaluator;
 import com.techsophy.tsf.commons.security.AwgmentTokenContext;
+import com.techsophy.tsf.commons.security.TestIdentityProvider;
 import com.techsophy.tsf.commons.user.AccountProfileClient;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -23,14 +19,6 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.security.KeyPair;
-import java.security.KeyPairGenerator;
-import java.time.Instant;
-import java.util.Base64;
-import java.util.Date;
-import java.util.HashMap;
 import java.util.Map;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
@@ -40,6 +28,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
+import static com.techsophy.tsf.commons.security.TestIdentityProvider.token;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** A service that only adds this library: real server, real Spring Security, signed tokens. */
@@ -50,25 +39,14 @@ class EmbeddedServerTest {
     static final WireMockExtension GATEWAY =
             WireMockExtension.newInstance().options(wireMockConfig().dynamicPort()).build();
 
-    private static final KeyPair KEYS = newKeys();
     private static final HttpClient HTTP = HttpClient.newHttpClient();
 
     @Value("${local.server.port}")
     private int port;
 
     @DynamicPropertySource
-    static void settings(DynamicPropertyRegistry registry) throws Exception {
-        Path publicKey = Files.createTempFile("test-key", ".pem");
-        publicKey.toFile().deleteOnExit();
-        Files.writeString(publicKey, "-----BEGIN PUBLIC KEY-----\n"
-                + Base64.getMimeEncoder().encodeToString(KEYS.getPublic().getEncoded())
-                + "\n-----END PUBLIC KEY-----\n");
-        registry.add("spring.security.oauth2.resourceserver.jwt.public-key-location", () -> publicKey.toUri().toString());
-        registry.add("awgment.commons.gateway-url", GATEWAY::baseUrl);
-        registry.add("awgment.commons.security.expected-issuer-prefix", () -> "https://idp.example.com");
-        registry.add("awgment.commons.security.required-audience", () -> "orders");
-        registry.add("awgment.commons.security.service-account-clients", () -> "svc-a");
-        registry.add("awgment.commons.security.active-user-filter.excluded-paths", () -> "/open/**");
+    static void settings(DynamicPropertyRegistry registry) {
+        TestIdentityProvider.settings(GATEWAY.baseUrl()).forEach((name, value) -> registry.add(name, () -> value));
     }
 
     @Test
@@ -125,27 +103,6 @@ class EmbeddedServerTest {
             request.header("Authorization", "Bearer " + token);
         }
         return HTTP.send(request.build(), HttpResponse.BodyHandlers.ofString());
-    }
-
-    private static String token(Map<String, Object> claims) throws Exception {
-        Map<String, Object> all = new HashMap<>(Map.of(
-                "iss", "https://idp.example.com/realms/acme", "aud", "orders", "sub", "subject"));
-        all.putAll(claims);
-        var builder = new JWTClaimsSet.Builder().expirationTime(Date.from(Instant.now().plusSeconds(60)));
-        all.forEach(builder::claim);
-        var jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.RS256), builder.build());
-        jwt.sign(new RSASSASigner(KEYS.getPrivate()));
-        return jwt.serialize();
-    }
-
-    private static KeyPair newKeys() {
-        try {
-            var generator = KeyPairGenerator.getInstance("RSA");
-            generator.initialize(2048);
-            return generator.generateKeyPair();
-        } catch (java.security.NoSuchAlgorithmException ex) {
-            throw new IllegalStateException(ex);
-        }
     }
 
     @SpringBootApplication

@@ -3,7 +3,7 @@ package com.techsophy.tsf.commons.query;
 import java.util.List;
 
 /** Writes queries as text, so that tests can compare whole structures. */
-class TextQueryBuilder implements QueryBuilder<String> {
+public class TextQueryBuilder implements QueryBuilder<String> {
 
     @Override
     public String equalsQuery(String key, EqualsOperation operation) {

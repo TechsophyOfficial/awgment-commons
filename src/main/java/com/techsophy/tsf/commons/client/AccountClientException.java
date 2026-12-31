@@ -23,7 +23,9 @@ public class AccountClientException extends RuntimeException {
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** HTTP status of the answer; {@code null} if there was none. */
     private final HttpStatusCode status;
+    /** Machine-readable code. */
     private final String errorCode;
 
     /**
